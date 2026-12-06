@@ -34,7 +34,7 @@ use BarkaPay\Util\Coerce;
 final class Client
 {
     /** SDK version, sent in the `User-Agent` header. */
-    public const VERSION = '2.0.0';
+    public const VERSION = '2.1.0';
 
     public const DEFAULT_BASE_URL = 'https://hub.barkapay.com';
 

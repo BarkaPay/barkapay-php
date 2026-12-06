@@ -280,6 +280,38 @@ final class ClientTest extends TestCase
         self::assertArrayNotHasKey('cancel_url', $body);
     }
 
+    public function testCreateSendsModeQrAndReturnsTheQrCode(): void
+    {
+        $http = new FakeHttpClient([FakeHttpClient::ok(['payment' => [
+            'public_id' => 'p1',
+            'status' => 'PROCESSING_OPERATOR',
+            'operator' => 'ORANGE',
+            'mode' => 'qr',
+            'qr_code' => 'iVBORw0KGgo',
+            'deep_links' => ['maxit' => 'https://sugu.orange-sonatel.com/mp/q1'],
+            'expires_at' => '2026-12-06T10:15:00.000000Z',
+        ]], 202)]);
+
+        $payment = $this->client($http, 'sn')->payments->create([
+            'operator' => 'ORANGE',
+            'phone_number' => '771234567',
+            'amount' => 5000,
+            'mode' => 'qr',
+            'order' => ['id' => 'CMD-42'],
+        ]);
+
+        $body = $http->lastJson();
+        self::assertIsArray($body);
+        self::assertSame('https://hub.barkapay.com/sn/v1/payments', $http->last()->url);
+        self::assertSame('qr', $body['mode']);
+        self::assertArrayNotHasKey('otp', $body);
+        self::assertSame(PaymentStatus::ProcessingOperator, $payment->status);
+        self::assertSame('qr', $payment->mode);
+        self::assertSame('iVBORw0KGgo', $payment->qrCode);
+        self::assertSame(['maxit' => 'https://sugu.orange-sonatel.com/mp/q1'], $payment->deepLinks);
+        self::assertSame('2026-12-06T10:15:00.000000Z', $payment->expiresAt);
+    }
+
     public function testTransfersCreateListAndGet(): void
     {
         $http = new FakeHttpClient([

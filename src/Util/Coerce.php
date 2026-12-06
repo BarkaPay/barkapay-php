@@ -110,6 +110,33 @@ final class Coerce
     }
 
     /**
+     * A JSON object of strings (`deep_links`): entries whose key or value is
+     * not a string are dropped, unknown keys are kept. Null when the field is
+     * absent or not an object.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, string>|null
+     */
+    public static function stringMap(array $data, string $key): ?array
+    {
+        $value = $data[$key] ?? null;
+
+        if (!\is_array($value)) {
+            return null;
+        }
+
+        $map = [];
+        foreach ($value as $name => $item) {
+            if (\is_string($name) && \is_string($item)) {
+                $map[$name] = $item;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
      * The rows of a JSON list of objects; anything that is not an object is skipped.
      *
      * @param array<string, mixed> $data

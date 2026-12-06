@@ -37,7 +37,10 @@ final class Operators
      * The authoritative list of operators for the country, with their
      * constraints: `['operators' => [ISO-3 => [operator => ['otp_required',
      * 'payment_instructions', 'pay_delay', 'min_amount', 'max_amount']]],
-     * 'supported_countries' => […]]`.
+     * 'supported_countries' => […]]`. An operator that offers several ways to
+     * pay also lists them: `'modes' => ['otp', 'qr']` and `'default_mode' =>
+     * 'otp'` (ORANGE in Senegal) — pass one as `mode` to `payments->create()`.
+     * Operators without modes have neither key.
      *
      * @return array<string, mixed>
      *

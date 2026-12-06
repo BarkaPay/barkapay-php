@@ -26,7 +26,11 @@ final class Payment
      * @param string|null               $providerReason    the operator's own sentence — informational, not contractual
      * @param string|null               $providerReference operator-side tracking reference (OTP transaction id, session id…)
      * @param string|null               $linkPublicId      `PL-…` id of the payment link the payer used, if any
-     * @param string|null               $redirectUrl       URL the payer must open to approve (WAVE, `sn`)
+     * @param string|null               $redirectUrl       URL the payer must open to approve (WAVE, `sn`; the Max It link for ORANGE `sn` in `qr` mode)
+     * @param string|null               $mode              `otp` or `qr` for ORANGE in Sénégal, null for the other operators
+     * @param string|null               $qrCode            QR code to show the payer (`qr` mode): a PNG image in base64, without the `data:` prefix
+     * @param array<string, string>|null $deepLinks        links that open the payer's app on the payment (`qr` mode), keyed as the API sends them (`maxit`, `orange_money`)
+     * @param string|null               $expiresAt         when the QR code stops being payable (`qr` mode), ISO 8601 UTC
      */
     public function __construct(
         public readonly string $publicId,
@@ -50,6 +54,10 @@ final class Payment
         public readonly ?string $providerReference = null,
         public readonly ?string $linkPublicId = null,
         public readonly ?string $redirectUrl = null,
+        public readonly ?string $mode = null,
+        public readonly ?string $qrCode = null,
+        public readonly ?array $deepLinks = null,
+        public readonly ?string $expiresAt = null,
     ) {
     }
 
@@ -82,6 +90,10 @@ final class Payment
             providerReference: Coerce::str($data, 'provider_reference'),
             linkPublicId: Coerce::str($data, 'link_public_id'),
             redirectUrl: Coerce::str($data, 'redirect_url'),
+            mode: Coerce::str($data, 'mode'),
+            qrCode: Coerce::str($data, 'qr_code'),
+            deepLinks: Coerce::stringMap($data, 'deep_links'),
+            expiresAt: Coerce::str($data, 'expires_at'),
         );
     }
 
