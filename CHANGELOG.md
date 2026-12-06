@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
+Backward compatible with 2.0.0: nothing was renamed or removed, and an integration that does
+not use the new parameter sends exactly the same requests as before.
+
+### Added
+
+- **Orange Money Sénégal by QR code.** `payments->create()` documents and forwards the optional
+  `mode` parameter of ORANGE in Sénégal: `'otp'` (the default, unchanged) or `'qr'`. With `'qr'`
+  the payer does not type a code: the payment comes back `PROCESSING_OPERATOR` with a QR code to
+  scan with Max It or Orange Money, and links that open those apps on a phone; the verdict
+  arrives by webhook (`SUCCESSFUL`, `FAILED` or `EXPIRED`). Do not send `otp` with `'qr'` (422).
+  See "Orange Money Sénégal by QR code" in the README.
+- `Payment` gains four nullable properties, read from the API's `mode`, `qr_code`, `deep_links`
+  and `expires_at`: `mode` (`'otp'` / `'qr'`), `qrCode` (PNG in base64, to display as
+  `data:image/png;base64,…`), `deepLinks` (array of strings keyed as the API sends them —
+  `maxit`, `orange_money` — unknown keys kept, non-string values dropped) and `expiresAt` (when
+  the QR code stops being payable). They are `null` for every other payment, and on responses of
+  an API that does not send them.
+- `operators->info()` documents the `modes` and `default_mode` keys returned for ORANGE in
+  Sénégal.
+
 ## [2.0.0] - 2026-11-17
 
 The SDK takes its final name. 2.0 is a pure rename of 1.1.0: same resources, same methods,
@@ -169,7 +191,8 @@ check when upgrading" below.
 - Typed exception hierarchy mapped from the API error envelope.
 - Zero-dependency curl transport with automatic retries on 429/503/network.
 
-[Unreleased]: https://github.com/BarkaPay/barkapay-php/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/BarkaPay/barkapay-php/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/BarkaPay/barkapay-php/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/BarkaPay/barkapay-php/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/BarkaPay/barkapay-php/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/BarkaPay/barkapay-php/releases/tag/v1.0.0

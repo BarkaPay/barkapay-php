@@ -86,10 +86,10 @@ What happens after `create()` depends on the operator — always branch on the r
 |---|---|---|
 | `SUCCESSFUL` | Settled synchronously | ORANGE (`bf`, `sn`) — the payer's OTP is sent in `otp` |
 | `AWAITING_OTP` | Call `confirmOtp()` with the code the payer received | MOOV (`bf`) |
-| `PROCESSING_OPERATOR` | The payer approves on their side; the verdict arrives by webhook | MTN (`bj`), WAVE (`sn`, open `$payment->redirectUrl`) |
+| `PROCESSING_OPERATOR` | The payer approves on their side; the verdict arrives by webhook | MTN (`bj`), WAVE (`sn`, open `$payment->redirectUrl`), ORANGE (`sn`) with `'mode' => 'qr'` |
 
 `$barkapay->operators->info()` is the authoritative list of operators for a country, with their
-amount bounds and whether they need an OTP.
+amount bounds, whether they need an OTP and, for ORANGE in Sénégal, the payment `modes` it offers.
 
 ```php
 $payment = $barkapay->payments->confirmOtp($publicId, '012345'); // MOOV bf — one attempt only
@@ -144,6 +144,48 @@ $payment = $barkapay->payments->create([
 
 > **The payer coming back is not a proof of payment.** Anyone can open that URL. Fulfil the order
 > on the webhook, or after `$barkapay->payments->get($paymentId)` says `SUCCESSFUL`.
+
+### Orange Money Sénégal by QR code
+
+With ORANGE in Sénégal, pass `'mode' => 'qr'` when the payer should not have to generate and
+type a one-time code: the API returns a QR code to scan with Max It or Orange Money, and links
+that open those apps on a phone. Without `mode` (or with `'otp'`), nothing changes: the payer's
+code goes in `otp` and the payment settles in the response.
+
+```php
+$payment = $barkapay->payments->create([
+    'operator'     => 'ORANGE',
+    'phone_number' => '771234567',  // still required; any Orange Money account can pay the QR code
+    'amount'       => 5000,
+    'mode'         => 'qr',         // and no 'otp' in this mode (422)
+    'order'        => ['id' => 'ORDER-2026-004', 'unique' => true],
+    'return_url'   => 'https://shop.example/thanks?cart=42', // where Orange sends the payer back
+], 'sn');
+
+// Nothing is paid yet: $payment->rawStatus is "PROCESSING_OPERATOR".
+// On a computer, show the QR code (a PNG in base64, without the data: prefix):
+printf(
+    '<img src="data:image/png;base64,%s" alt="Scan with Max It or Orange Money">',
+    htmlspecialchars($payment->qrCode ?? ''),
+);
+
+// On a phone, put a link behind a button instead.
+$link = $payment->deepLinks['maxit'] ?? $payment->redirectUrl;
+if ($link !== null) {
+    printf('<a href="%s">Pay with Orange Money</a>', htmlspecialchars($link));
+}
+
+// The QR code can be paid until $payment->expiresAt (ISO 8601, UTC).
+```
+
+- The verdict arrives by [webhook](#webhooks): `payment` + `SUCCESSFUL` (fulfil the order),
+  `EXPIRED` (nobody paid before `expiresAt`) or `FAILED` (Orange refused every attempt). You can
+  also poll `$barkapay->payments->get($payment->publicId)`.
+- `deepLinks` keeps the keys the API sends (`maxit`, `orange_money` today; one may be missing):
+  read them with `??`. `redirectUrl` holds the Max It link too.
+- `mode`, `qrCode`, `deepLinks` and `expiresAt` are `null` for every other payment.
+- `operators->info('sn')` lists `modes` (`['otp', 'qr']`) and `default_mode` (`'otp'`) for
+  ORANGE; any other operator answers 422 on `mode`.
 
 ## Payment links
 

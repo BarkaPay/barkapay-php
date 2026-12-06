@@ -32,9 +32,18 @@ final class Payments
      * string entries echoed back as `orderData`), and `otp` — a STRING, leading
      * zeros matter — for operators that take the code up-front.
      *
+     * Optional `mode` (ORANGE in Senegal only, see `modes` in
+     * `operators->info()`): `otp` (the default when absent) or `qr`. With
+     * `qr`, the payer does not type a code: show them `$payment->qrCode` to scan
+     * with Max It or Orange Money, or put `$payment->deepLinks` /
+     * `$payment->redirectUrl` behind a button on a phone; do NOT send `otp`
+     * (422). The QR code can be paid until `$payment->expiresAt`; the verdict
+     * arrives by webhook (`SUCCESSFUL`, `FAILED` or `EXPIRED`). Any other
+     * operator, or another value, answers 422 on `mode`.
+     *
      * Optional `return_url` and `cancel_url`: where to send the payer back
-     * after an operator that redirects them (WAVE in Senegal today; other
-     * operators accept and ignore them). Absolute `https` URLs, at most 2000
+     * after an operator that redirects them (in Senegal: WAVE, and ORANGE in
+     * `qr` mode; other operators accept and ignore them). Absolute `https` URLs, at most 2000
      * characters, without credentials or `#fragment` — the API answers 422
      * ({@see \BarkaPay\Exception\ValidationException}, `getErrors()['return_url']`)
      * otherwise. Leave them out to fall back on the URLs set on your API
@@ -45,10 +54,11 @@ final class Payments
      * call `get()`. Neither field is echoed back on the payment.
      *
      * What happens next depends on the operator — branch on the returned status:
-     *  - `SUCCESSFUL`: settled in this very response (ORANGE);
+     *  - `SUCCESSFUL`: settled in this very response (ORANGE with an OTP);
      *  - `AWAITING_OTP`: call {@see confirmOtp()} with the code the payer received (MOOV, `bf`);
      *  - `PROCESSING_OPERATOR`: the payer approves on their phone or at
-     *    `$payment->redirectUrl` (WAVE); the verdict arrives by webhook.
+     *    `$payment->redirectUrl` (WAVE), or scans `$payment->qrCode` (ORANGE `sn`,
+     *    `mode` `qr`); the verdict arrives by webhook.
      *
      * A refused payment throws {@see \BarkaPay\Exception\PaymentFailedException}
      * (the recorded attempt is on `getPayment()`).

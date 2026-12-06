@@ -85,6 +85,87 @@ final class DtoTest extends TestCase
         self::assertFalse($payment->isFinal());
     }
 
+    /** A 202 of `POST /sn/v1/payments` with `mode: qr` (ORANGE, Senegal). */
+    private const QR_PAYMENT = [
+        'public_id' => '0198d4a2-1b2c-7d3e-8f40-5a6b7c8d9e10',
+        'amount' => 5000,
+        'fees' => '50.00',
+        'currency' => 'XOF',
+        'phone_number' => '771234567',
+        'country' => 'SN',
+        'operator' => 'ORANGE',
+        'order_id' => 'CMD-42',
+        'status' => 'PROCESSING_OPERATOR',
+        'mode' => 'qr',
+        'provider_reference' => 'dN41PfeaHDqWz5ZgIppY',
+        'redirect_url' => 'https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY',
+        'qr_code' => 'iVBORw0KGgoAAAANSUhEUg',
+        'deep_links' => [
+            'maxit' => 'https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY',
+            'orange_money' => 'https://om.example/pay/dN41PfeaHDqWz5ZgIppY',
+        ],
+        'expires_at' => '2026-12-06T10:15:00.000000Z',
+    ];
+
+    public function testQrPaymentHydratesModeQrCodeDeepLinksAndExpiry(): void
+    {
+        $payment = Payment::fromArray(self::QR_PAYMENT);
+
+        self::assertSame(PaymentStatus::ProcessingOperator, $payment->status);
+        self::assertSame('qr', $payment->mode);
+        self::assertSame('iVBORw0KGgoAAAANSUhEUg', $payment->qrCode);
+        self::assertSame([
+            'maxit' => 'https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY',
+            'orange_money' => 'https://om.example/pay/dN41PfeaHDqWz5ZgIppY',
+        ], $payment->deepLinks);
+        self::assertSame('2026-12-06T10:15:00.000000Z', $payment->expiresAt);
+        self::assertSame('https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY', $payment->redirectUrl);
+        self::assertSame('dN41PfeaHDqWz5ZgIppY', $payment->providerReference);
+        self::assertFalse($payment->isFinal());
+    }
+
+    public function testPaymentWithoutQrFieldsHydratesAsBefore(): void
+    {
+        // An API that predates the QR mode, or an OTP payment (`mode` otp, QR fields null).
+        $old = Payment::fromArray(self::PAYMENT);
+        self::assertNull($old->mode);
+        self::assertNull($old->qrCode);
+        self::assertNull($old->deepLinks);
+        self::assertNull($old->expiresAt);
+
+        $otp = Payment::fromArray(['public_id' => 'p', 'status' => 'SUCCESSFUL', 'mode' => 'otp', 'qr_code' => null, 'deep_links' => null, 'expires_at' => null]);
+        self::assertSame('otp', $otp->mode);
+        self::assertNull($otp->qrCode);
+        self::assertNull($otp->deepLinks);
+        self::assertNull($otp->expiresAt);
+    }
+
+    public function testMalformedDeepLinksNeverBreakHydration(): void
+    {
+        // Non-string values are dropped, unknown keys are kept.
+        $payment = Payment::fromArray(['public_id' => 'p', 'deep_links' => [
+            'maxit' => 'https://a.example',
+            'orange_money' => null,
+            'wallet' => ['nested' => 'x'],
+            'other' => 42,
+            'new_app' => 'https://b.example',
+        ]]);
+        self::assertSame(['maxit' => 'https://a.example', 'new_app' => 'https://b.example'], $payment->deepLinks);
+
+        // Not an object at all: null.
+        self::assertNull(Payment::fromArray(['public_id' => 'p', 'deep_links' => 'https://a.example'])->deepLinks);
+        self::assertNull(Payment::fromArray(['public_id' => 'p', 'deep_links' => 7])->deepLinks);
+
+        // A list carries no named link.
+        self::assertSame([], Payment::fromArray(['public_id' => 'p', 'deep_links' => ['https://a.example']])->deepLinks);
+
+        // Other QR fields of an unexpected type: null, never an exception.
+        $odd = Payment::fromArray(['public_id' => 'p', 'mode' => 1, 'qr_code' => ['x'], 'expires_at' => 1765016100]);
+        self::assertNull($odd->mode);
+        self::assertNull($odd->qrCode);
+        self::assertNull($odd->expiresAt);
+    }
+
     public function testUnknownStatusIsNullOnTheEnumButKeptRaw(): void
     {
         $payment = Payment::fromArray(['public_id' => 'p', 'status' => 'SOMETHING_NEW']);
